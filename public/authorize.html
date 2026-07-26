@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Authorize · SSO OAuth 2.0</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="/">🔐 SSO OAuth 2.0</a>
+  </header>
+
+  <main class="container">
+    <div class="card narrow">
+      <h1>Authorize application</h1>
+      <div class="alert error" id="alert-error"></div>
+      <p class="lead">
+        <strong id="client-name">An application</strong> is requesting access to your account.
+        It will be able to read your basic profile information.
+      </p>
+      <button class="btn block" id="approve-btn">Approve</button>
+      <button class="btn secondary block mt-1" id="deny-btn">Deny</button>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const clientId = params.get('client_id');
+      const redirectUri = params.get('redirect_uri');
+      const state = params.get('state');
+
+      if (!App.getAccessToken()) {
+        App.setReturnTo(window.location.pathname + window.location.search);
+        return window.location.href = '/login';
+      }
+
+      if (!clientId || !redirectUri) {
+        return App.showAlert('alert-error', 'Missing client_id or redirect_uri in the request.');
+      }
+
+      document.getElementById('client-name').textContent = clientId;
+
+      document.getElementById('approve-btn').addEventListener('click', async () => {
+        try {
+          const res = await App.api('/callback/authorize', {
+            method: 'POST',
+            body: { client_id: clientId, redirect_uri: redirectUri, state }
+          });
+          window.location.href = res.data.redirectUrl;
+        } catch (err) {
+          App.showAlert('alert-error', err.message);
+        }
+      });
+
+      document.getElementById('deny-btn').addEventListener('click', () => {
+        try {
+          const url = new URL(redirectUri);
+          url.searchParams.set('error', 'access_denied');
+          if (state) url.searchParams.set('state', state);
+          window.location.href = url.toString();
+        } catch {
+          window.location.href = '/';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

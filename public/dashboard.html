@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard · SSO OAuth 2.0</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="/">🔐 SSO OAuth 2.0</a>
+    <nav>
+      <a href="#" id="logout-link">Logout</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="alert error" id="alert-error"></div>
+    <div class="alert success" id="alert-success"></div>
+
+    <div class="card">
+      <h1>Welcome, <span id="display-name">…</span></h1>
+      <p class="muted">
+        Username: <span id="profile-username"></span> ·
+        Email: <span id="profile-email"></span> ·
+        Member since: <span id="profile-created"></span>
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Update profile</h2>
+      <form id="profile-form">
+        <div class="form-group">
+          <label for="firstName">First name</label>
+          <input type="text" id="firstName">
+        </div>
+        <div class="form-group">
+          <label for="lastName">Last name</label>
+          <input type="text" id="lastName">
+        </div>
+        <button type="submit" class="btn">Save changes</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Change password</h2>
+      <form id="password-form">
+        <div class="form-group">
+          <label for="currentPassword">Current password</label>
+          <input type="password" id="currentPassword" required autocomplete="current-password">
+        </div>
+        <div class="form-group">
+          <label for="newPassword">New password (min. 8 characters)</label>
+          <input type="password" id="newPassword" required minlength="8" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn">Change password</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Active sessions</h2>
+      <div id="sessions-list"><p class="muted">Loading…</p></div>
+      <button class="btn danger mt-1" id="revoke-all-btn">Logout from all devices</button>
+    </div>
+
+    <div class="card">
+      <h2>Danger zone</h2>
+      <p class="muted">Deleting your account removes all your data permanently.</p>
+      <button class="btn danger mt-1" id="delete-account-btn">Delete account</button>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    (async () => {
+      if (!App.getAccessToken()) return window.location.href = '/login';
+
+      const err = (m) => App.showAlert('alert-error', m);
+      const ok = (m) => App.showAlert('alert-success', m);
+
+      const loadProfile = async () => {
+        const res = await App.api('/api/auth/me');
+        const u = res.data.user;
+        document.getElementById('display-name').textContent = u.firstName || u.username;
+        document.getElementById('profile-username').textContent = u.username;
+        document.getElementById('profile-email').textContent = u.email;
+        document.getElementById('profile-created').textContent = new Date(u.createdAt).toLocaleDateString();
+        document.getElementById('firstName').value = u.firstName || '';
+        document.getElementById('lastName').value = u.lastName || '';
+      };
+
+      const loadSessions = async () => {
+        const res = await App.api('/api/user/sessions/list');
+        const list = document.getElementById('sessions-list');
+        list.innerHTML = '';
+        res.data.sessions.forEach((s) => {
+          const row = document.createElement('div');
+          row.className = 'session-item';
+          const info = document.createElement('div');
+          const title = document.createElement('div');
+          title.textContent = s.userAgent;
+          if (s.isCurrent) {
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.textContent = 'This device';
+            title.appendChild(badge);
+          }
+          const meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.textContent = `${s.ipAddress} · Last active ${new Date(s.lastActivityAt).toLocaleString()}`;
+          info.appendChild(title);
+          info.appendChild(meta);
+          row.appendChild(info);
+          if (!s.isCurrent) {
+            const btn = document.createElement('button');
+            btn.className = 'btn secondary';
+            btn.textContent = 'Revoke';
+            btn.onclick = async () => {
+              try {
+                await App.api(`/api/user/sessions/revoke/${encodeURIComponent(s.sessionToken)}`, { method: 'POST' });
+                await loadSessions();
+              } catch (e) { err(e.message); }
+            };
+            row.appendChild(btn);
+          }
+          list.appendChild(row);
+        });
+        if (!res.data.sessions.length) list.innerHTML = '<p class="muted">No active sessions.</p>';
+      };
+
+      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await App.api('/api/user/profile/update', {
+            method: 'PUT',
+            body: {
+              firstName: document.getElementById('firstName').value.trim(),
+              lastName: document.getElementById('lastName').value.trim()
+            }
+          });
+          ok('Profile updated');
+          await loadProfile();
+        } catch (e2) { err(e2.message); }
+      });
+
+      document.getElementById('password-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await App.api('/api/user/password/change', {
+            method: 'POST',
+            body: {
+              currentPassword: document.getElementById('currentPassword').value,
+              newPassword: document.getElementById('newPassword').value
+            }
+          });
+          ok('Password changed. Other sessions were logged out.');
+          e.target.reset();
+          await loadSessions();
+        } catch (e2) { err(e2.message); }
+      });
+
+      document.getElementById('revoke-all-btn').addEventListener('click', async () => {
+        if (!confirm('Logout from all devices?')) return;
+        try {
+          await App.api('/api/user/sessions/revoke-all', { method: 'POST' });
+          App.clearTokens();
+          window.location.href = '/login';
+        } catch (e2) { err(e2.message); }
+      });
+
+      document.getElementById('delete-account-btn').addEventListener('click', async () => {
+        if (!confirm('Permanently delete your account? This cannot be undone.')) return;
+        try {
+          await App.api('/api/user/account/delete', { method: 'DELETE' });
+          App.clearTokens();
+          window.location.href = '/';
+        } catch (e2) { err(e2.message); }
+      });
+
+      document.getElementById('logout-link').addEventListener('click', async (e) => {
+        e.preventDefault();
+        await App.logout();
+      });
+
+      try {
+        await loadProfile();
+        await loadSessions();
+      } catch (e2) {
+        App.clearTokens();
+        window.location.href = '/login';
+      }
+    })();
+  </script>
+</body>
+</html>
