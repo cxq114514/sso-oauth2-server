@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SSO OAuth 2.0 Server</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="/">🔐 SSO OAuth 2.0</a>
+    <nav id="nav-links">
+      <a href="/login">Login</a>
+      <a href="/register">Register</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card text-center">
+      <h1>Single Sign-On, done right.</h1>
+      <p class="lead">A complete SSO system with OAuth 2.0 authorization code flow, JWT tokens, and multi-device session management.</p>
+      <a class="btn" href="/register">Get started</a>
+      <a class="btn secondary" href="/login">Sign in</a>
+    </div>
+
+    <div class="features">
+      <div class="card">
+        <h2>OAuth 2.0</h2>
+        <p class="muted">Full authorization code flow so third-party apps can authenticate your users securely.</p>
+      </div>
+      <div class="card">
+        <h2>JWT Tokens</h2>
+        <p class="muted">Short-lived access tokens with refresh tokens for seamless, secure sessions.</p>
+      </div>
+      <div class="card">
+        <h2>Session Management</h2>
+        <p class="muted">See every device you're signed in on, and revoke any session with one click.</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>App.updateNav();</script>
+</body>
+</html>

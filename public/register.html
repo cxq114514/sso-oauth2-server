@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register · SSO OAuth 2.0</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="/">🔐 SSO OAuth 2.0</a>
+    <nav>
+      <a href="/login">Login</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="card narrow">
+      <h1>Create account</h1>
+      <p class="lead">Register once, sign in everywhere.</p>
+      <div class="alert error" id="alert-error"></div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" required minlength="3" maxlength="30" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" required autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label for="firstName">First name</label>
+          <input type="text" id="firstName" autocomplete="given-name">
+        </div>
+        <div class="form-group">
+          <label for="lastName">Last name</label>
+          <input type="text" id="lastName" autocomplete="family-name">
+        </div>
+        <div class="form-group">
+          <label for="password">Password (min. 8 characters)</label>
+          <input type="password" id="password" required minlength="8" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label for="passwordConfirm">Confirm password</label>
+          <input type="password" id="passwordConfirm" required minlength="8" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn block">Create account</button>
+      </form>
+
+      <p class="muted mt-1 text-center">Already have an account? <a href="/login">Sign in</a></p>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      App.hideAlert('alert-error');
+      const body = {
+        username: document.getElementById('username').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        firstName: document.getElementById('firstName').value.trim(),
+        lastName: document.getElementById('lastName').value.trim(),
+        password: document.getElementById('password').value,
+        passwordConfirm: document.getElementById('passwordConfirm').value
+      };
+      if (body.password !== body.passwordConfirm) {
+        return App.showAlert('alert-error', 'Passwords do not match');
+      }
+      try {
+        const res = await App.api('/api/auth/register', { method: 'POST', body });
+        App.saveTokens(res.data);
+        window.location.href = '/dashboard';
+      } catch (err) {
+        App.showAlert('alert-error', err.message);
+      }
+    });
+  </script>
+</body>
+</html>
